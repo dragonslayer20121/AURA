@@ -14,7 +14,7 @@ py main.py
 \`\`\`
 
 ## Configure games
-Edit games.json. Each item needs a unique id, a title, and an executable path. Environment variables such as %AppData% and %ProgramFiles% are supported. A folder path is not an executable; set the actual launcher executable.
+Edit games.json. Each item needs a unique id, a title, and a path to an executable or Windows .lnk shortcut. Environment variables such as %AppData% and %ProgramFiles% are supported. A folder path is not launchable; set the actual application or shortcut path.
 
 \`\`\`json
 [
