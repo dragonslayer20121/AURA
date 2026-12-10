@@ -1,18 +1,1 @@
-[
-  {
-    "id": "minecraft",
-    "title": "Minecraft",
-    "subtitle": "Sandbox",
-    "path": "%AppData%/.minecraft/launcher.exe",
-    "cover": "",
-    "accent": "#8fcf9b"
-  },
-  {
-    "id": "chrome",
-    "title": "Chrome",
-    "subtitle": "Browser",
-    "path": "%ProgramFiles%/Google/Chrome/Application/chrome.exe",
-    "cover": "",
-    "accent": "#8bbcff"
-  }
-]
+[]
