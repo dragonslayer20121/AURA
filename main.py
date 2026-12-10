@@ -145,7 +145,7 @@ class ShellAPI:
         try:
             command = ["shutdown.exe", "/r" if action == "restart" else "/s", "/t", "30"]
             subprocess.Popen(command, close_fds=True)
-            return {"ok": True, "message": "Scheduled in 30 seconds. Cancel with the Cancel power action button or run shutdown /a."}
+            return {"ok": True, "message": "Scheduled in 30 seconds. Cancel by opening Command Prompt and running shutdown /a."}
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
