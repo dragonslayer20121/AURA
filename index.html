@@ -1,10 +1,54 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080b12"><title>ASTRAVOID SHELL</title><link rel="stylesheet" href="style.css"></head>
-<body><div class="glow glow-a"></div><div class="glow glow-b"></div>
-<header class="topbar"><div class="brand"><span class="brand-mark">A</span><span>ASTRAVOID <small>SHELL</small></span></div><div class="telemetry">
-<div class="metric"><span>CPU</span><b id="cpu">--%</b></div><div class="metric"><span>MEMORY</span><b id="ram">--%</b></div><div class="metric"><span>BATTERY</span><b id="battery">--</b></div><div class="clock"><b id="clock">--:--</b><span id="date">Loading</span></div></div></header>
-<main><section class="hero"><div class="eyebrow"><i></i> SYSTEM ONLINE · PERSONAL GAME SPACE</div><h1>Enter your<br><em>own universe.</em></h1><p>Your games, your tools, one focused space.</p></section>
-<section class="library"><div class="section-head"><div><span class="eyebrow">YOUR COLLECTION</span><h2>Launchpad</h2></div><span class="hint">NAVIGATE WITH <kbd>←</kbd> <kbd>→</kbd> <kbd>ENTER</kbd></span></div>
-<div id="game-grid" class="game-grid"></div><div id="empty-state" class="empty"><span class="plus">＋</span><b>Your launchpad is empty</b><span>Add games and apps to <code>games.json</code>.</span></div><div id="status" class="status" role="status"></div></section></main>
-<footer class="dock-area"><nav class="dock"><button data-action="explorer"><strong>▤</strong><span>Files</span></button><button data-action="task"><strong>▥</strong><span>Task Manager</span></button><button data-action="network"><strong>⌁</strong><span>Wi-Fi</span></button><button data-action="sound"><strong>◖</strong><span>Sound</span></button><i></i><button data-action="classic"><strong>↗</strong><span>Windows Desktop</span></button><button class="power" data-action="restart"><strong>↻</strong><span>Restart</span></button><button class="power" data-action="shutdown"><strong>⏻</strong><span>Shut Down</span></button></nav><div class="footer-note">ASTRAVOID SHELL <span>•</span> WINDOWS GAMING INTERFACE</div></footer>
-<script src="app.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080a10">
+  <title>ASTRAVOID SHELL</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">A</span><div><strong>ASTRAVOID</strong><small>PERSONAL GAME HUB</small></div></div>
+    <div class="system-hud">
+      <div class="metric"><span>CPU</span><strong id="cpu-value">--%</strong><i><b id="cpu-bar"></b></i></div>
+      <div class="metric"><span>MEMORY</span><strong id="ram-value">--%</strong><i><b id="ram-bar"></b></i></div>
+      <div class="metric battery-metric"><span>BATTERY</span><strong id="battery-value">--</strong></div>
+      <div class="clock"><strong id="clock">--:--</strong><span id="date">LOADING DATE</span></div>
+    </div>
+  </header>
+  <main>
+    <section class="welcome-row">
+      <div><p class="eyebrow">YOUR SPACE. YOUR RULES.</p><h1>Choose your <em>next world.</em></h1><p class="muted">A quiet, lightweight home for your games and tools.</p></div>
+      <button class="study-toggle" id="study-toggle"><span class="study-dot"></span> Study mode <kbd>Ctrl + Alt + S</kbd></button>
+    </section>
+    <section class="library-section">
+      <div class="section-heading"><div><p class="eyebrow">LIBRARY / 01</p><h2>Recently played</h2></div><span id="game-count" class="count">0 ITEMS</span></div>
+      <div id="game-grid" class="game-grid"><div class="empty-state">Loading your library…</div></div>
+    </section>
+    <section class="study-panel hidden" id="study-panel">
+      <div class="study-header"><div><p class="eyebrow">FOCUS SPACE / 02</p><h2>Study mode</h2><p class="muted">A simple focus workspace with quick app shortcuts.</p></div><button class="icon-button" id="study-close" aria-label="Close study mode">×</button></div>
+      <div class="study-content">
+        <div class="focus-card"><span class="eyebrow">FOCUS TIMER</span><strong id="timer-display">25:00</strong><div class="timer-actions"><button id="timer-start" class="primary-button">Start focus</button><button id="timer-reset" class="secondary-button">Reset</button></div></div>
+        <div class="notes-card"><label for="study-notes">QUICK NOTES</label><textarea id="study-notes" placeholder="Write the next thing you need to finish…"></textarea><p class="hint">Notes stay in this session only.</p></div>
+        <div class="shortcuts-card"><span class="eyebrow">QUICK SHORTCUTS</span><button data-shortcut="browser">Open Chrome / browser <kbd>Ctrl + Alt + B</kbd></button><button data-shortcut="game">Open first game <kbd>Ctrl + Alt + G</kbd></button><p class="hint">Shortcuts launch apps normally; they do not hide activity from Windows or other users.</p></div>
+      </div>
+    </section>
+  </main>
+  <footer class="dock">
+    <div class="dock-left"><span class="online-dot"></span><span>ASTRAVOID SHELL <small>BUILD 0.1</small></span></div>
+    <nav class="dock-actions" aria-label="Quick utilities">
+      <button data-utility="explorer"><span>▤</span> Files</button>
+      <button data-utility="taskmgr"><span>▥</span> Task Manager</button>
+      <button data-utility="network"><span>⌁</span> Wi-Fi</button>
+      <button data-utility="sound"><span>◖</span> Sound</button>
+      <button id="windows-button"><span>⊞</span> Windows</button>
+      <button id="restart-button"><span>↻</span> Restart</button>
+      <button id="shutdown-button" class="danger-button"><span>⏻</span> Shut down</button>
+    </nav>
+  </footer>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
