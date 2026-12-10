@@ -12,16 +12,39 @@ BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 GAMES_FILE = APP_DIR / "games.json"
 
+
 def load_games():
     try:
         data = json.loads(GAMES_FILE.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
+        if not isinstance(data, list):
+            return []
+        valid = []
+        seen = set()
+        for game in data:
+            if not isinstance(game, dict):
+                continue
+            game_id = str(game.get("id", "")).strip()
+            title = str(game.get("title", "")).strip()
+            path = str(game.get("path", "")).strip()
+            if game_id and title and path and game_id not in seen:
+                seen.add(game_id)
+                valid.append({
+                    "id": game_id,
+                    "title": title,
+                    "subtitle": str(game.get("subtitle", "Application")),
+                    "path": path,
+                    "cover": str(game.get("cover", "")),
+                    "accent": str(game.get("accent", "#a99cff")),
+                })
+        return valid
     except (OSError, json.JSONDecodeError):
         return []
+
 
 def resource_path(name):
     candidate = APP_DIR / name
     return candidate if candidate.exists() else BASE_DIR / name
+
 
 class ShellAPI:
     def __init__(self):
@@ -31,7 +54,7 @@ class ShellAPI:
         memory = psutil.virtual_memory()
         battery = psutil.sensors_battery()
         return {
-            "cpu": psutil.cpu_percent(interval=0.15),
+            "cpu": psutil.cpu_percent(interval=None),
             "ram": memory.percent,
             "ram_used_gb": round(memory.used / (1024 ** 3), 1),
             "ram_total_gb": round(memory.total / (1024 ** 3), 1),
@@ -47,33 +70,35 @@ class ShellAPI:
             return {"ok": False, "error": "No application path was provided."}
         target = os.path.expandvars(os.path.expanduser(path.strip().strip('"')))
         try:
-            if target.lower().startswith(("ms-settings:", "shell:")) or os.path.exists(target):
+            if target.lower().startswith(("ms-settings:", "shell:")):
                 os.startfile(target)
+            elif os.path.isfile(target):
+                subprocess.Popen([target], cwd=str(Path(target).parent), close_fds=True)
             else:
-                return {"ok": False, "error": "Path not found: " + target}
+                return {"ok": False, "error": "Executable not found: " + target}
             return {"ok": True}
-        except Exception as exc:
+        except (OSError, ValueError) as exc:
             return {"ok": False, "error": str(exc)}
 
     def launch_game(self, game_id):
         for game in load_games():
-            if str(game.get("id")) == str(game_id):
-                return self.launch_path(game.get("path", ""))
+            if game["id"] == str(game_id):
+                return self.launch_path(game["path"])
         return {"ok": False, "error": "That game is not in games.json."}
 
     def open_utility(self, utility):
         commands = {
             "explorer": ["explorer.exe"],
             "taskmgr": ["taskmgr.exe"],
-            "network": ["cmd", "/c", "start", "", "ms-settings:network"],
-            "sound": ["cmd", "/c", "start", "", "ms-settings:sound"],
+            "network": ["cmd.exe", "/c", "start", "", "ms-settings:network"],
+            "sound": ["cmd.exe", "/c", "start", "", "ms-settings:sound"],
         }
         if utility not in commands:
             return {"ok": False, "error": "Unknown utility."}
         try:
-            subprocess.Popen(commands[utility], shell=False)
+            subprocess.Popen(commands[utility], shell=False, close_fds=True)
             return {"ok": True}
-        except Exception as exc:
+        except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
     def open_browser(self, url="https://www.google.com"):
@@ -91,42 +116,44 @@ class ShellAPI:
             else:
                 webbrowser.open_new(url)
             return {"ok": True}
-        except Exception as exc:
+        except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
     def switch_to_windows(self):
         try:
             subprocess.Popen(["explorer.exe"], close_fds=True)
             if self.window:
-                self.window.hide()
-            return {"ok": True}
-        except Exception as exc:
+                self.window.minimize()
+            return {"ok": True, "message": "Windows desktop opened. Use Alt+Tab to return to ASTRAVOID."}
+        except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
     def return_to_shell(self):
         if self.window:
-            self.window.show()
             self.window.restore()
+            self.window.show()
         return {"ok": True}
 
     def power_action(self, action):
         if action not in ("restart", "shutdown"):
             return {"ok": False, "error": "Unsupported power action."}
         try:
-            command = ["shutdown", "/r" if action == "restart" else "/s", "/t", "30"]
+            command = ["shutdown.exe", "/r" if action == "restart" else "/s", "/t", "30"]
             subprocess.Popen(command, close_fds=True)
             return {"ok": True, "message": "Scheduled in 30 seconds. Cancel with shutdown /a."}
-        except Exception as exc:
+        except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
     def cancel_power_action(self):
         try:
-            subprocess.Popen(["shutdown", "/a"], close_fds=True)
+            subprocess.Popen(["shutdown.exe", "/a"], close_fds=True)
             return {"ok": True}
-        except Exception as exc:
+        except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
+
 def main():
+    psutil.cpu_percent(interval=None)
     api = ShellAPI()
     window = webview.create_window(
         "ASTRAVOID SHELL",
@@ -135,11 +162,12 @@ def main():
         frameless=True,
         fullscreen=True,
         easy_drag=False,
-        background_color="#080a10",
+        background_color="#080a12",
         text_select=False,
     )
     api.window = window
     webview.start(debug=False, http_server=False)
+
 
 if __name__ == "__main__":
     main()
