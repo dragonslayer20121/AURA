@@ -5,4 +5,5 @@ venv/
 build/
 dist/
 *.spec
-*.log
+.DS_Store
+Thumbs.db
