@@ -150,6 +150,21 @@ $("windows-button").addEventListener("click", async () => {
 $("restart-button").addEventListener("click", () => confirmPower("restart"));
 $("shutdown-button").addEventListener("click", () => confirmPower("shutdown"));
 document.addEventListener("keydown", (event) => {
+  const cards = Array.from(document.querySelectorAll(".game-card"));
+  if (!cards.length || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+  const current = cards.indexOf(document.activeElement);
+  if (current < 0) return;
+  event.preventDefault();
+  const columns = Math.max(1, Math.floor($("game-grid").clientWidth / 205));
+  let next = current;
+  if (event.key === "ArrowLeft") next = Math.max(0, current - 1);
+  if (event.key === "ArrowRight") next = Math.min(cards.length - 1, current + 1);
+  if (event.key === "ArrowUp") next = Math.max(0, current - columns);
+  if (event.key === "ArrowDown") next = Math.min(cards.length - 1, current + columns);
+  cards[next].focus();
+});
+
+document.addEventListener("keydown", (event) => {
   if (!event.ctrlKey || !event.altKey) return;
   const key = event.key.toLowerCase();
   if (key === "s") {
