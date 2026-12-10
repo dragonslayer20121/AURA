@@ -1,56 +1,49 @@
 # ASTRAVOID SHELL
 
-A lightweight fullscreen Windows gaming launcher built with Python, pywebview, psutil, HTML, CSS and vanilla JavaScript.
+A lightweight Windows fullscreen game launcher and focus workspace built with Python, pywebview, psutil, HTML, CSS and vanilla JavaScript.
 
 ## Requirements
+- Windows 10/11
+- Python 3.10+
+- WebView2 Runtime
 
-- Windows 10 or Windows 11
-- Python 3.10 or newer
-- Microsoft Edge WebView2 Runtime (normally present on Windows 11)
-
-## Run from source
-
-Open PowerShell in this repository and run:
-
-```powershell
+## Install and run
+\`\`\`powershell
 py -m pip install -r requirements.txt
 py main.py
-```
+\`\`\`
 
-## Add games and apps
+## Configure games
+Edit games.json. Each item needs a unique id, a title, and an executable path. Environment variables such as %AppData% and %ProgramFiles% are supported. A folder path is not an executable; set the actual launcher executable.
 
-Edit `games.json`:
+\`\`\`json
+[
+  {
+    "id": "minecraft",
+    "title": "Minecraft",
+    "subtitle": "Sandbox",
+    "path": "C:/Games/Minecraft/Launcher.exe",
+    "cover": "assets/covers/minecraft.jpg",
+    "accent": "#8fcf9b"
+  }
+]
+\`\`\`
 
-```json
-{
-  "games": [
-    {
-      "title": "Minecraft",
-      "path": "C:\\Games\\Minecraft\\MinecraftLauncher.exe",
-      "cover": "assets/minecraft.jpg",
-      "type": "SANDBOX"
-    }
-  ]
-}
-```
+## Study mode shortcuts
+- Ctrl + Alt + S: toggle Study mode
+- Ctrl + Alt + B: open Chrome or the default browser
+- Ctrl + Alt + G: launch the first configured game
 
-Use double backslashes in Windows paths. The cover field is optional and accepts a relative path, absolute path or image URL. Relative executable paths resolve from the application folder.
-
-## Build a standalone Windows app
-
-```powershell
-py -m pip install pyinstaller
-py -m PyInstaller --noconfirm --clean --onedir --windowed --name AstravoidShell --add-data "index.html;." --add-data "style.css;." --add-data "app.js;." --add-data "games.json;." main.py
-```
-
-The output is in `dist/AstravoidShell`. Keep the editable `games.json` beside the executable folder when distributing.
-
-## Controls
-
-- Mouse: click a game card or dock button
-- Left / Right arrows: move through game cards
-- Enter: launch the selected game
+Shortcuts launch apps normally. They do not conceal activity from Windows, task management, or other users.
 
 ## Safety
+The Windows button shows the regular Windows desktop. Restart and shutdown ask for confirmation and schedule the action 30 seconds ahead so it can be cancelled with shutdown /a.
 
-ASTRAVOID SHELL is a fullscreen launcher, not a replacement for the Windows logon shell. It does not edit the registry, disable Explorer, or change Windows services. The Windows Desktop button opens Explorer and closes the launcher. Restart and shutdown require confirmation and use a 10-second delay; run `shutdown /a` to cancel a scheduled action.
+This is a fullscreen launcher, not an Explorer shell replacement. Keep Windows Explorer available until the launcher has been thoroughly tested.
+
+## Package
+\`\`\`powershell
+py -m pip install pyinstaller
+py -m PyInstaller --noconfirm --clean --onedir --windowed --name AstravoidShell --add-data "index.html;." --add-data "style.css;." --add-data "app.js;." --add-data "games.json;." main.py
+\`\`\`
+Keep games.json beside the packaged executable so the library can be edited.
