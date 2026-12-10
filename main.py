@@ -8,14 +8,22 @@ from pathlib import Path
 import psutil
 import webview
 
+# In a PyInstaller build, bundled assets may live under _MEIPASS while
+# user-editable files should live beside the executable.
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
-GAMES_FILE = APP_DIR / "games.json"
+
+
+def resource_path(name):
+    external = APP_DIR / name
+    if external.exists():
+        return external
+    return BASE_DIR / name
 
 
 def load_games():
     try:
-        data = json.loads(GAMES_FILE.read_text(encoding="utf-8"))
+        data = json.loads(resource_path("games.json").read_text(encoding="utf-8"))
         if not isinstance(data, list):
             return []
         valid = []
@@ -23,27 +31,23 @@ def load_games():
         for game in data:
             if not isinstance(game, dict):
                 continue
-            game_id = str(game.get("id", "")).strip()
-            title = str(game.get("title", "")).strip()
-            path = str(game.get("path", "")).strip()
-            if game_id and title and path and game_id not in seen:
-                seen.add(game_id)
-                valid.append({
-                    "id": game_id,
-                    "title": title,
-                    "subtitle": str(game.get("subtitle", "Application")),
-                    "path": path,
-                    "cover": str(game.get("cover", "")),
-                    "accent": str(game.get("accent", "#a99cff")),
-                })
+            game_id = str(game.get("id") or "").strip()
+            title = str(game.get("title") or "").strip()
+            path = str(game.get("path") or "").strip()
+            if not game_id or not title or not path or game_id in seen:
+                continue
+            seen.add(game_id)
+            valid.append({
+                "id": game_id,
+                "title": title,
+                "subtitle": str(game.get("subtitle") or "Application"),
+                "path": path,
+                "cover": str(game.get("cover") or ""),
+                "accent": str(game.get("accent") or "#a99bff"),
+            })
         return valid
     except (OSError, json.JSONDecodeError):
         return []
-
-
-def resource_path(name):
-    candidate = APP_DIR / name
-    return candidate if candidate.exists() else BASE_DIR / name
 
 
 class ShellAPI:
@@ -52,7 +56,10 @@ class ShellAPI:
 
     def system_stats(self):
         memory = psutil.virtual_memory()
-        battery = psutil.sensors_battery()
+        try:
+            battery = psutil.sensors_battery()
+        except (AttributeError, NotImplementedError, OSError):
+            battery = None
         return {
             "cpu": psutil.cpu_percent(interval=None),
             "ram": memory.percent,
@@ -73,9 +80,13 @@ class ShellAPI:
             if target.lower().startswith(("ms-settings:", "shell:")):
                 os.startfile(target)
             elif os.path.isfile(target):
-                subprocess.Popen([target], cwd=str(Path(target).parent), close_fds=True)
+                # Windows shortcuts need ShellExecute rather than CreateProcess.
+                if target.lower().endswith(".lnk"):
+                    os.startfile(target)
+                else:
+                    subprocess.Popen([target], cwd=str(Path(target).parent), close_fds=True)
             else:
-                return {"ok": False, "error": "Executable not found: " + target}
+                return {"ok": False, "error": "Executable or shortcut not found: " + target}
             return {"ok": True}
         except (OSError, ValueError) as exc:
             return {"ok": False, "error": str(exc)}
@@ -106,9 +117,9 @@ class ShellAPI:
             url = "https://www.google.com"
         try:
             candidates = [
-                os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
-                os.path.expandvars(r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"),
-                os.path.expandvars(r"%LocalAppData%\Google\Chrome\Application\chrome.exe"),
+                os.path.expandvars(r"%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe"),
+                os.path.expandvars(r"%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe"),
+                os.path.expandvars(r"%LocalAppData%\\Google\\Chrome\\Application\\chrome.exe"),
             ]
             chrome = next((p for p in candidates if os.path.isfile(p)), None)
             if chrome:
@@ -128,31 +139,27 @@ class ShellAPI:
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
-    def return_to_shell(self):
-        if self.window:
-            self.window.restore()
-            self.window.show()
-        return {"ok": True}
-
     def power_action(self, action):
         if action not in ("restart", "shutdown"):
             return {"ok": False, "error": "Unsupported power action."}
         try:
             command = ["shutdown.exe", "/r" if action == "restart" else "/s", "/t", "30"]
             subprocess.Popen(command, close_fds=True)
-            return {"ok": True, "message": "Scheduled in 30 seconds. Cancel with shutdown /a."}
+            return {"ok": True, "message": "Scheduled in 30 seconds. Cancel with the Cancel power action button or run shutdown /a."}
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
     def cancel_power_action(self):
         try:
             subprocess.Popen(["shutdown.exe", "/a"], close_fds=True)
-            return {"ok": True}
+            return {"ok": True, "message": "Scheduled power action cancelled."}
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
 
 def main():
+    if sys.platform != "win32":
+        raise SystemExit("ASTRAVOID SHELL currently supports Windows 10/11 only.")
     psutil.cpu_percent(interval=None)
     api = ShellAPI()
     window = webview.create_window(
