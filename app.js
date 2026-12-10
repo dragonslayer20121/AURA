@@ -138,7 +138,7 @@ async function runUtility(name) {
 }
 async function confirmPower(action) {
   const label = action === "restart" ? "Restart" : "Shut down";
-  if (!confirm(label + " Windows in 30 seconds? Save your work first. You can cancel using the Windows button or run shutdown /a.")) return;
+  if (!confirm(label + " Windows in 30 seconds? Save your work first. You can cancel by opening Command Prompt and running shutdown /a.")) return;
   if (!apiReady) return toast("ASTRAVOID is still starting up.");
   try {
     const result = await window.pywebview.api.power_action(action);
