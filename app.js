@@ -4,13 +4,14 @@ let timerSeconds = 25 * 60;
 let timerInterval = null;
 let toastTimeout = null;
 let statsBusy = false;
+let apiReady = false;
 
 function toast(message) {
   const el = $("toast");
   el.textContent = message;
   el.classList.add("show");
   clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(() => el.classList.remove("show"), 2800);
+  toastTimeout = setTimeout(() => el.classList.remove("show"), 3000);
 }
 function clockTick() {
   const now = new Date();
@@ -18,7 +19,7 @@ function clockTick() {
   $("date").textContent = now.toLocaleDateString([], {weekday:"short", day:"2-digit", month:"short"}).toUpperCase();
 }
 async function updateStats() {
-  if (statsBusy || !window.pywebview?.api) return;
+  if (!apiReady || statsBusy) return;
   statsBusy = true;
   try {
     const s = await window.pywebview.api.system_stats();
@@ -26,10 +27,11 @@ async function updateStats() {
     $("ram-value").textContent = Math.round(s.ram) + "%";
     $("cpu-bar").style.width = Math.min(100, Math.max(0, s.cpu)) + "%";
     $("ram-bar").style.width = Math.min(100, Math.max(0, s.ram)) + "%";
-    $("battery-value").textContent = s.battery === null ? "AC" : String(s.battery) + "%" + (s.plugged ? " +" : "");
+    $("battery-value").textContent = s.battery === null ? "AC / N.A." : String(s.battery) + "%" + (s.plugged ? " +" : "");
   } catch (error) {
     $("cpu-value").textContent = "--%";
     $("ram-value").textContent = "--%";
+    $("battery-value").textContent = "--";
   } finally {
     statsBusy = false;
   }
@@ -42,7 +44,7 @@ function renderGames(items) {
   if (!games.length) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
-    empty.textContent = "Your library is empty. Add executable paths to games.json to get started.";
+    empty.textContent = "Your library is empty. Add executable or .lnk paths to games.json to get started.";
     grid.appendChild(empty);
     return;
   }
@@ -53,7 +55,7 @@ function renderGames(items) {
     card.title = "Launch " + (game.title || "application");
     const cover = document.createElement("div");
     cover.className = "game-cover";
-    cover.style.setProperty("--game-accent", game.accent || "#a99cff");
+    cover.style.setProperty("--game-accent", game.accent || "#a99bff");
     if (game.cover) {
       const img = document.createElement("img");
       img.src = game.cover;
@@ -72,6 +74,7 @@ function renderGames(items) {
     info.append(title, subtitle);
     card.append(cover, info);
     card.addEventListener("click", async () => {
+      if (!apiReady) return toast("ASTRAVOID is still starting up.");
       try {
         const result = await window.pywebview.api.launch_game(game.id);
         toast(result.ok ? "Launching " + game.title + "…" : result.error);
@@ -92,6 +95,7 @@ function renderTimer() {
   $("timer-display").textContent = mins + ":" + secs;
 }
 function startTimer() {
+  if (timerSeconds <= 0) return toast("Press Reset to start another focus session.");
   if (timerInterval) {
     clearInterval(timerInterval);
     timerInterval = null;
@@ -111,6 +115,7 @@ function startTimer() {
   }, 1000);
 }
 async function launchFirstGame() {
+  if (!apiReady) return toast("ASTRAVOID is still starting up.");
   if (!games.length) return toast("Add a game to games.json first.");
   try {
     const result = await window.pywebview.api.launch_game(games[0].id);
@@ -118,27 +123,34 @@ async function launchFirstGame() {
   } catch (error) { toast("Could not launch the configured game."); }
 }
 async function launchBrowser() {
+  if (!apiReady) return toast("ASTRAVOID is still starting up.");
   try {
     const result = await window.pywebview.api.open_browser();
     if (!result.ok) toast(result.error);
   } catch (error) { toast("Could not open your browser."); }
 }
 async function runUtility(name) {
+  if (!apiReady) return toast("ASTRAVOID is still starting up.");
   try {
     const result = await window.pywebview.api.open_utility(name);
     if (!result.ok) toast(result.error);
   } catch (error) { toast("Could not open that Windows utility."); }
 }
-function confirmPower(action) {
+async function confirmPower(action) {
   const label = action === "restart" ? "Restart" : "Shut down";
-  if (!confirm(label + " Windows in 30 seconds? Save your work first. You can cancel with shutdown /a.")) return;
-  window.pywebview.api.power_action(action).then(r => toast(r.message || r.error || "Power action requested.")).catch(() => toast("Power action failed."));
+  if (!confirm(label + " Windows in 30 seconds? Save your work first. You can cancel using the Windows button or run shutdown /a.")) return;
+  if (!apiReady) return toast("ASTRAVOID is still starting up.");
+  try {
+    const result = await window.pywebview.api.power_action(action);
+    toast(result.message || result.error || "Power action requested.");
+  } catch (error) { toast("Power action failed."); }
 }
 window.addEventListener("pywebviewready", async () => {
+  apiReady = true;
   try {
     renderGames(await window.pywebview.api.games());
     updateStats();
-    setInterval(updateStats, 3000);
+    setInterval(updateStats, 5000);
   } catch (error) { toast("Could not connect to the desktop backend."); }
 });
 clockTick();
@@ -157,6 +169,7 @@ $("timer-reset").addEventListener("click", () => {
 document.querySelectorAll("[data-utility]").forEach(btn => btn.addEventListener("click", () => runUtility(btn.dataset.utility)));
 document.querySelectorAll("[data-shortcut]").forEach(btn => btn.addEventListener("click", () => btn.dataset.shortcut === "browser" ? launchBrowser() : launchFirstGame()));
 $("windows-button").addEventListener("click", async () => {
+  if (!apiReady) return toast("ASTRAVOID is still starting up.");
   try {
     const result = await window.pywebview.api.switch_to_windows();
     if (result.message) toast(result.message);
@@ -167,6 +180,10 @@ $("restart-button").addEventListener("click", () => confirmPower("restart"));
 $("shutdown-button").addEventListener("click", () => confirmPower("shutdown"));
 
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("study-panel").classList.contains("hidden")) {
+    setStudyMode(false);
+    return;
+  }
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const cards = Array.from(document.querySelectorAll(".game-card"));
   if (!cards.length || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
