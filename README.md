@@ -37,9 +37,9 @@ Edit games.json. Each item needs a unique id, a title, and an executable path. E
 Shortcuts launch apps normally. They do not conceal activity from Windows, task management, or other users.
 
 ## Safety
-The Windows button shows the regular Windows desktop. Restart and shutdown ask for confirmation and schedule the action 30 seconds ahead so it can be cancelled with shutdown /a.
+The Windows button opens the regular Windows desktop and minimizes ASTRAVOID. Use Alt+Tab to return to the shell. Restart and shutdown ask for confirmation and schedule the action 30 seconds ahead so it can be cancelled with shutdown /a.
 
-This is a fullscreen launcher, not an Explorer shell replacement. Keep Windows Explorer available until the launcher has been thoroughly tested.
+This is a fullscreen launcher, not an Explorer shell replacement. It does not replace the Windows logon shell or disable Explorer. Keep Windows Explorer available.
 
 ## Package
 \`\`\`powershell
