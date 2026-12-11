@@ -57,6 +57,7 @@ class ShellAPI:
         self.main_window = None
         self.taskbar_window = None
         self.smartdock_window = None
+        self.screen_width, self.screen_height = screen_size()
 
     def minimize_main(self):
         try:
@@ -64,6 +65,26 @@ class ShellAPI:
                 self.main_window.minimize()
         except Exception:
             pass
+
+    def set_taskbar_expanded(self, expanded):
+        try:
+            if self.taskbar_window:
+                height = 450 if expanded else 76
+                self.taskbar_window.resize(self.screen_width, height)
+                self.taskbar_window.move(0, self.screen_height - height)
+            return {"ok": True}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def set_smartdock_expanded(self, expanded):
+        try:
+            if self.smartdock_window:
+                height = 286 if expanded else 66
+                self.smartdock_window.resize(390, height)
+                self.smartdock_window.move(max(0, (self.screen_width - 390) // 2), 10)
+            return {"ok": True}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
 
     def system_stats(self):
         memory = psutil.virtual_memory()
@@ -198,14 +219,14 @@ def main():
     taskbar_window = webview.create_window(
         "ASTRALAUNCHER Taskbar", str(resource_path("taskbar.html")), js_api=api,
         width=width, height=76, x=0, y=height - 76,
-        frameless=True, on_top=True, easy_drag=False,
-        background_color="#080a12", text_select=False,
+        frameless=True, on_top=True, easy_drag=False, transparent=True,
+        background_color="#00000000", text_select=False,
     )
     smartdock_window = webview.create_window(
         "ASTRALAUNCHER Smart Dock", str(resource_path("smartdock.html")), js_api=api,
         width=390, height=66, x=max(0, (width - 390) // 2), y=10,
-        frameless=True, on_top=True, easy_drag=False,
-        background_color="#080a12", text_select=False,
+        frameless=True, on_top=True, easy_drag=False, transparent=True,
+        background_color="#00000000", text_select=False,
     )
     api.main_window = main_window
     api.taskbar_window = taskbar_window
