@@ -1,6 +1,6 @@
 :root{color-scheme:dark;--line:#ffffff20;--muted:#9ba5bd;--text:#f4f2ff;--violet:#b6a9ff;--pink:#ff9bd7}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;color:var(--text);font-family:"Segoe UI Variable","Segoe UI",Arial,sans-serif}
-.bar{height:76px;margin:0 14px;padding:9px 14px;display:flex;align-items:center;gap:15px;border:1px solid #ffffff25;border-radius:21px;background:rgba(13,16,29,.94);box-shadow:0 12px 38px #0008,inset 0 1px #ffffff20;backdrop-filter:blur(18px)}
+.bar{position:absolute;left:14px;right:14px;bottom:0;height:76px;margin:0;padding:9px 14px;display:flex;align-items:center;gap:15px;border:1px solid #ffffff25;border-radius:21px;background:rgba(13,16,29,.94);box-shadow:0 12px 38px #0008,inset 0 1px #ffffff20;backdrop-filter:blur(18px)}
 button{font:inherit;color:inherit;cursor:pointer;border:1px solid transparent;background:transparent;transition:.18s}
 button:hover{background:#a99bff20;border-color:#c6baff55;transform:translateY(-2px)}
 .start{height:48px;padding:0 14px;border-radius:14px;display:flex;align-items:center;gap:9px;background:#ffffff09;border-color:#ffffff18;font-size:11px;letter-spacing:1.5px}
