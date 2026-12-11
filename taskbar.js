@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);let running=[];
 function tick(){const d=new Date();$("clock").innerHTML="<b>"+d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false})+"</b><small>"+d.toLocaleDateString([],{weekday:"short",day:"2-digit",month:"short"})+"</small>"}
-async function callApp(app){try{let r;if(app==="browser")r=await window.pywebview.api.open_browser();else r=await window.pywebview.api.open_utility(app);if(r&&!r.ok)notify(r.error||"Could not open app.");}catch(e){notify("Launcher is starting…")}}
+async function callApp(app){try{let r;if(app==="windows")r=await window.pywebview.api.switch_to_windows();else if(app==="browser")r=await window.pywebview.api.open_browser();else r=await window.pywebview.api.open_utility(app);if(r&&!r.ok)notify(r.error||"Could not open app.");}catch(e){notify("Launcher is starting…")}}
 function notify(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2200)}
 $("start").addEventListener("click",async()=>{try{await window.pywebview.api.set_startmenu_expanded(true)}catch(e){notify("Start menu is starting…")}});
 document.querySelectorAll(".pins [data-app],.tray [data-app]").forEach(b=>b.addEventListener("click",()=>callApp(b.dataset.app)));
