@@ -74,7 +74,7 @@ function renderGames(items) {
     info.append(title, subtitle);
     card.append(cover, info);
     card.addEventListener("click", async () => {
-      if (!apiReady) return toast("ASTRAVOID is still starting up.");
+      if (!apiReady) return toast("ASTRALAUNCHER is still starting up.");
       try {
         const result = await window.pywebview.api.launch_game(game.id);
         toast(result.ok ? "Launching " + game.title + "…" : result.error);
@@ -115,7 +115,7 @@ function startTimer() {
   }, 1000);
 }
 async function launchFirstGame() {
-  if (!apiReady) return toast("ASTRAVOID is still starting up.");
+  if (!apiReady) return toast("ASTRALAUNCHER is still starting up.");
   if (!games.length) return toast("Add a game to games.json first.");
   try {
     const result = await window.pywebview.api.launch_game(games[0].id);
@@ -123,14 +123,14 @@ async function launchFirstGame() {
   } catch (error) { toast("Could not launch the configured game."); }
 }
 async function launchBrowser() {
-  if (!apiReady) return toast("ASTRAVOID is still starting up.");
+  if (!apiReady) return toast("ASTRALAUNCHER is still starting up.");
   try {
     const result = await window.pywebview.api.open_browser();
     if (!result.ok) toast(result.error);
   } catch (error) { toast("Could not open your browser."); }
 }
 async function runUtility(name) {
-  if (!apiReady) return toast("ASTRAVOID is still starting up.");
+  if (!apiReady) return toast("ASTRALAUNCHER is still starting up.");
   try {
     const result = await window.pywebview.api.open_utility(name);
     if (!result.ok) toast(result.error);
@@ -139,7 +139,7 @@ async function runUtility(name) {
 async function confirmPower(action) {
   const label = action === "restart" ? "Restart" : "Shut down";
   if (!confirm(label + " Windows in 30 seconds? Save your work first. You can cancel by opening Command Prompt and running shutdown /a.")) return;
-  if (!apiReady) return toast("ASTRAVOID is still starting up.");
+  if (!apiReady) return toast("ASTRALAUNCHER is still starting up.");
   try {
     const result = await window.pywebview.api.power_action(action);
     toast(result.message || result.error || "Power action requested.");
@@ -169,7 +169,7 @@ $("timer-reset").addEventListener("click", () => {
 document.querySelectorAll("[data-utility]").forEach(btn => btn.addEventListener("click", () => runUtility(btn.dataset.utility)));
 document.querySelectorAll("[data-shortcut]").forEach(btn => btn.addEventListener("click", () => btn.dataset.shortcut === "browser" ? launchBrowser() : launchFirstGame()));
 $("windows-button").addEventListener("click", async () => {
-  if (!apiReady) return toast("ASTRAVOID is still starting up.");
+  if (!apiReady) return toast("ASTRALAUNCHER is still starting up.");
   try {
     const result = await window.pywebview.api.switch_to_windows();
     if (result.message) toast(result.message);
