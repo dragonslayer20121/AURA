@@ -1,4 +1,4 @@
-name: Build ASTRAVOID SHELL for Windows
+name: Build ASTRALAUNCHER for Windows
 
 on:
   workflow_dispatch:
@@ -9,6 +9,12 @@ on:
       - "index.html"
       - "style.css"
       - "app.js"
+      - "taskbar.html"
+      - "taskbar.css"
+      - "taskbar.js"
+      - "smartdock.html"
+      - "smartdock.css"
+      - "smartdock.js"
       - "games.json"
       - "requirements.txt"
       - ".github/workflows/build-windows.yml"
@@ -36,26 +42,26 @@ jobs:
 
       - name: Build Windows application
         run: |
-          pyinstaller --noconfirm --clean --windowed --onedir --name AstravoidShell --add-data "index.html;." --add-data "style.css;." --add-data "app.js;." --add-data "games.json;." main.py
+          pyinstaller --noconfirm --clean --windowed --onedir --name AstraLauncher --add-data "index.html;." --add-data "style.css;." --add-data "app.js;." --add-data "games.json;." --add-data "taskbar.html;." --add-data "taskbar.css;." --add-data "taskbar.js;." --add-data "smartdock.html;." --add-data "smartdock.css;." --add-data "smartdock.js;." main.py
 
       - name: Include editable game library and instructions
         run: |
-          Copy-Item games.json dist/AstravoidShell/games.json -Force
+          Copy-Item games.json dist/AstraLauncher/games.json -Force
           @'
-          ASTRAVOID SHELL
+          ASTRALAUNCHER
           
-          Double-click AstravoidShell.exe to launch.
+          Double-click AstraLauncher.exe to launch.
           Keep the entire folder together.
           Edit games.json to configure your games, then restart ASTRAVOID.
-          '@ | Set-Content dist/AstravoidShell/START-HERE.txt
+          '@ | Set-Content dist/AstraLauncher/START-HERE.txt
 
       - name: Package downloadable ZIP
-        run: Compress-Archive -Path dist/AstravoidShell -DestinationPath dist/ASTRAVOID-SHELL-Windows.zip -Force
+        run: Compress-Archive -Path dist/AstraLauncher -DestinationPath dist/ASTRALAUNCHER-Windows.zip -Force
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
-          name: ASTRAVOID-SHELL-Windows
-          path: dist/ASTRAVOID-SHELL-Windows.zip
+          name: ASTRALAUNCHER-Windows
+          path: dist/ASTRALAUNCHER-Windows.zip
           if-no-files-found: error
           retention-days: 30
