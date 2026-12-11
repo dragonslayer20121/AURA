@@ -1,3 +1,4 @@
+import ctypes
 import json
 import os
 import subprocess
@@ -8,17 +9,13 @@ from pathlib import Path
 import psutil
 import webview
 
-# In a PyInstaller build, bundled assets may live under _MEIPASS while
-# user-editable files should live beside the executable.
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 
 
 def resource_path(name):
     external = APP_DIR / name
-    if external.exists():
-        return external
-    return BASE_DIR / name
+    return external if external.exists() else BASE_DIR / name
 
 
 def load_games():
@@ -26,8 +23,7 @@ def load_games():
         data = json.loads(resource_path("games.json").read_text(encoding="utf-8"))
         if not isinstance(data, list):
             return []
-        valid = []
-        seen = set()
+        valid, seen = [], set()
         for game in data:
             if not isinstance(game, dict):
                 continue
@@ -38,11 +34,9 @@ def load_games():
                 continue
             seen.add(game_id)
             valid.append({
-                "id": game_id,
-                "title": title,
+                "id": game_id, "title": title,
                 "subtitle": str(game.get("subtitle") or "Application"),
-                "path": path,
-                "cover": str(game.get("cover") or ""),
+                "path": path, "cover": str(game.get("cover") or ""),
                 "accent": str(game.get("accent") or "#a99bff"),
             })
         return valid
@@ -50,9 +44,26 @@ def load_games():
         return []
 
 
+def screen_size():
+    try:
+        user32 = ctypes.windll.user32
+        return user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
+    except Exception:
+        return 1366, 768
+
+
 class ShellAPI:
     def __init__(self):
-        self.window = None
+        self.main_window = None
+        self.taskbar_window = None
+        self.smartdock_window = None
+
+    def minimize_main(self):
+        try:
+            if self.main_window:
+                self.main_window.minimize()
+        except Exception:
+            pass
 
     def system_stats(self):
         memory = psutil.virtual_memory()
@@ -72,6 +83,26 @@ class ShellAPI:
     def games(self):
         return load_games()
 
+    def running_apps(self):
+        names = set()
+        try:
+            for proc in psutil.process_iter(["name"]):
+                name = proc.info.get("name")
+                if name:
+                    names.add(name.lower())
+        except (psutil.Error, OSError):
+            pass
+        return sorted(names)
+
+    def show_launcher(self):
+        try:
+            if self.main_window:
+                self.main_window.restore()
+                self.main_window.show()
+            return {"ok": True}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
     def launch_path(self, path):
         if not isinstance(path, str) or not path.strip():
             return {"ok": False, "error": "No application path was provided."}
@@ -80,13 +111,13 @@ class ShellAPI:
             if target.lower().startswith(("ms-settings:", "shell:")):
                 os.startfile(target)
             elif os.path.isfile(target):
-                # Windows shortcuts need ShellExecute rather than CreateProcess.
                 if target.lower().endswith(".lnk"):
                     os.startfile(target)
                 else:
                     subprocess.Popen([target], cwd=str(Path(target).parent), close_fds=True)
             else:
                 return {"ok": False, "error": "Executable or shortcut not found: " + target}
+            self.minimize_main()
             return {"ok": True}
         except (OSError, ValueError) as exc:
             return {"ok": False, "error": str(exc)}
@@ -95,7 +126,7 @@ class ShellAPI:
         for game in load_games():
             if game["id"] == str(game_id):
                 return self.launch_path(game["path"])
-        return {"ok": False, "error": "That game is not in games.json."}
+        return {"ok": False, "error": "That app is not in games.json."}
 
     def open_utility(self, utility):
         commands = {
@@ -103,11 +134,14 @@ class ShellAPI:
             "taskmgr": ["taskmgr.exe"],
             "network": ["cmd.exe", "/c", "start", "", "ms-settings:network"],
             "sound": ["cmd.exe", "/c", "start", "", "ms-settings:sound"],
+            "display": ["cmd.exe", "/c", "start", "", "ms-settings:display"],
+            "settings": ["cmd.exe", "/c", "start", "", "ms-settings:"],
         }
         if utility not in commands:
             return {"ok": False, "error": "Unknown utility."}
         try:
             subprocess.Popen(commands[utility], shell=False, close_fds=True)
+            self.minimize_main()
             return {"ok": True}
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
@@ -126,6 +160,7 @@ class ShellAPI:
                 subprocess.Popen([chrome, "--new-window", url], close_fds=True)
             else:
                 webbrowser.open_new(url)
+            self.minimize_main()
             return {"ok": True}
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
@@ -133,9 +168,8 @@ class ShellAPI:
     def switch_to_windows(self):
         try:
             subprocess.Popen(["explorer.exe"], close_fds=True)
-            if self.window:
-                self.window.minimize()
-            return {"ok": True, "message": "Windows desktop opened. Use Alt+Tab to return to ASTRAVOID."}
+            self.minimize_main()
+            return {"ok": True, "message": "Windows desktop opened. Use Alt+Tab to return."}
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
@@ -143,36 +177,39 @@ class ShellAPI:
         if action not in ("restart", "shutdown"):
             return {"ok": False, "error": "Unsupported power action."}
         try:
-            command = ["shutdown.exe", "/r" if action == "restart" else "/s", "/t", "30"]
-            subprocess.Popen(command, close_fds=True)
-            return {"ok": True, "message": "Scheduled in 30 seconds. Cancel by opening Command Prompt and running shutdown /a."}
-        except OSError as exc:
-            return {"ok": False, "error": str(exc)}
-
-    def cancel_power_action(self):
-        try:
-            subprocess.Popen(["shutdown.exe", "/a"], close_fds=True)
-            return {"ok": True, "message": "Scheduled power action cancelled."}
+            subprocess.Popen(["shutdown.exe", "/r" if action == "restart" else "/s", "/t", "30"], close_fds=True)
+            return {"ok": True, "message": "Scheduled in 30 seconds. Cancel with shutdown /a."}
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
 
 def main():
     if sys.platform != "win32":
-        raise SystemExit("ASTRAVOID SHELL currently supports Windows 10/11 only.")
+        raise SystemExit("ASTRALAUNCHER supports Windows 10/11 only.")
     psutil.cpu_percent(interval=None)
     api = ShellAPI()
-    window = webview.create_window(
-        "ASTRAVOID SHELL",
-        str(resource_path("index.html")),
-        js_api=api,
-        frameless=True,
-        fullscreen=True,
-        easy_drag=False,
-        background_color="#080a12",
-        text_select=False,
+    width, height = screen_size()
+
+    main_window = webview.create_window(
+        "ASTRALAUNCHER", str(resource_path("index.html")), js_api=api,
+        frameless=True, fullscreen=True, easy_drag=False,
+        background_color="#080a12", text_select=False,
     )
-    api.window = window
+    taskbar_window = webview.create_window(
+        "ASTRALAUNCHER Taskbar", str(resource_path("taskbar.html")), js_api=api,
+        width=width, height=76, x=0, y=height - 76,
+        frameless=True, on_top=True, easy_drag=False,
+        background_color="#080a12", text_select=False,
+    )
+    smartdock_window = webview.create_window(
+        "ASTRALAUNCHER Smart Dock", str(resource_path("smartdock.html")), js_api=api,
+        width=390, height=66, x=max(0, (width - 390) // 2), y=10,
+        frameless=True, on_top=True, easy_drag=False,
+        background_color="#080a12", text_select=False,
+    )
+    api.main_window = main_window
+    api.taskbar_window = taskbar_window
+    api.smartdock_window = smartdock_window
     webview.start(debug=False, http_server=False)
 
 
