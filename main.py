@@ -57,6 +57,7 @@ class ShellAPI:
         self.main_window = None
         self.taskbar_window = None
         self.smartdock_window = None
+        self.startmenu_window = None
         self.screen_width, self.screen_height = screen_size()
 
     def minimize_main(self):
@@ -72,6 +73,17 @@ class ShellAPI:
                 height = 450 if expanded else 76
                 self.taskbar_window.resize(self.screen_width, height)
                 self.taskbar_window.move(0, self.screen_height - height)
+            return {"ok": True}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def set_startmenu_expanded(self, expanded):
+        try:
+            if self.startmenu_window:
+                if expanded:
+                    self.startmenu_window.show()
+                else:
+                    self.startmenu_window.hide()
             return {"ok": True}
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
@@ -222,6 +234,12 @@ def main():
         frameless=True, on_top=True, easy_drag=False, transparent=True,
         background_color="#00000000", text_select=False,
     )
+    startmenu_window = webview.create_window(
+        "ASTRALAUNCHER Start", str(resource_path("startmenu.html")), js_api=api,
+        width=370, height=420, x=14, y=max(0, height - 496),
+        frameless=True, on_top=True, easy_drag=False, transparent=True, hidden=True,
+        background_color="#00000000", text_select=False,
+    )
     smartdock_window = webview.create_window(
         "ASTRALAUNCHER Smart Dock", str(resource_path("smartdock.html")), js_api=api,
         width=390, height=66, x=max(0, (width - 390) // 2), y=10,
@@ -231,6 +249,7 @@ def main():
     api.main_window = main_window
     api.taskbar_window = taskbar_window
     api.smartdock_window = smartdock_window
+    api.startmenu_window = startmenu_window
     webview.start(debug=False, http_server=False)
 
 
