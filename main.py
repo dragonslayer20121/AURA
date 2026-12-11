@@ -60,12 +60,20 @@ class ShellAPI:
         self.startmenu_window = None
         self.screen_width, self.screen_height = screen_size()
 
-    def minimize_main(self):
+    def exit_desktop_mode(self):
+        # Hide every ASTRA window so the existing Windows desktop is revealed.
+        # Explorer is never terminated or replaced.
+        for window in (self.startmenu_window, self.smartdock_window, self.taskbar_window, self.main_window):
+            try:
+                if window:
+                    window.hide()
+            except Exception:
+                pass
         try:
-            if self.main_window:
-                self.main_window.minimize()
-        except Exception:
-            pass
+            subprocess.Popen(["explorer.exe"], close_fds=True)
+            return {"ok": True, "message": "Returned to the normal Windows desktop. Start ASTRALAUNCHER again to re-enter ASTRA mode."}
+        except OSError as exc:
+            return {"ok": False, "error": str(exc)}
 
     def set_taskbar_expanded(self, expanded):
         try:
@@ -150,7 +158,6 @@ class ShellAPI:
                     subprocess.Popen([target], cwd=str(Path(target).parent), close_fds=True)
             else:
                 return {"ok": False, "error": "Executable or shortcut not found: " + target}
-            self.minimize_main()
             return {"ok": True}
         except (OSError, ValueError) as exc:
             return {"ok": False, "error": str(exc)}
@@ -174,7 +181,6 @@ class ShellAPI:
             return {"ok": False, "error": "Unknown utility."}
         try:
             subprocess.Popen(commands[utility], shell=False, close_fds=True)
-            self.minimize_main()
             return {"ok": True}
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
@@ -193,7 +199,6 @@ class ShellAPI:
                 subprocess.Popen([chrome, "--new-window", url], close_fds=True)
             else:
                 webbrowser.open_new(url)
-            self.minimize_main()
             return {"ok": True}
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
@@ -201,7 +206,6 @@ class ShellAPI:
     def switch_to_windows(self):
         try:
             subprocess.Popen(["explorer.exe"], close_fds=True)
-            self.minimize_main()
             return {"ok": True, "message": "Windows desktop opened. Use Alt+Tab to return."}
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
