@@ -61,13 +61,9 @@ class ShellAPI:
         self.screen_width, self.screen_height = screen_size()
 
     def exit_desktop_mode(self):
-        # Start Explorer first, then close every ASTRA window. Windows Explorer
-        # remains the real Windows shell and is never terminated or modified.
-        try:
-            subprocess.Popen(["explorer.exe"], close_fds=True)
-        except OSError as exc:
-            return {"ok": False, "error": str(exc)}
-
+        # Windows Explorer remains the real Windows shell underneath ASTRA.
+        # Closing our windows reveals the existing desktop without launching
+        # an unnecessary File Explorer window.
         # Close overlays before the main window so the pywebview event loop can
         # exit after the final window is destroyed. A failed close falls back
         # to hiding that window, preserving access to the Windows desktop.
