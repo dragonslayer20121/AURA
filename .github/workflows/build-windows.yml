@@ -15,6 +15,9 @@ on:
       - "smartdock.html"
       - "smartdock.css"
       - "smartdock.js"
+      - "startmenu.html"
+      - "startmenu.css"
+      - "startmenu.js"
       - "games.json"
       - "requirements.txt"
       - ".github/workflows/build-windows.yml"
@@ -42,7 +45,7 @@ jobs:
 
       - name: Build Windows application
         run: |
-          pyinstaller --noconfirm --clean --windowed --onedir --name AstraLauncher --add-data "index.html;." --add-data "style.css;." --add-data "app.js;." --add-data "games.json;." --add-data "taskbar.html;." --add-data "taskbar.css;." --add-data "taskbar.js;." --add-data "smartdock.html;." --add-data "smartdock.css;." --add-data "smartdock.js;." main.py
+          pyinstaller --noconfirm --clean --windowed --onedir --name AstraLauncher --add-data "index.html;." --add-data "style.css;." --add-data "app.js;." --add-data "games.json;." --add-data "taskbar.html;." --add-data "taskbar.css;." --add-data "taskbar.js;." --add-data "smartdock.html;." --add-data "smartdock.css;." --add-data "smartdock.js;." --add-data "startmenu.html;." --add-data "startmenu.css;." --add-data "startmenu.js;." main.py
 
       - name: Include editable game library and instructions
         run: |
@@ -52,7 +55,7 @@ jobs:
           
           Double-click AstraLauncher.exe to launch.
           Keep the entire folder together.
-          Edit games.json to configure your games, then restart ASTRAVOID.
+          Edit games.json to configure your games, then restart ASTRALAUNCHER.
           '@ | Set-Content dist/AstraLauncher/START-HERE.txt
 
       - name: Package downloadable ZIP
