@@ -1,20 +1,28 @@
-# ASTRAVOID SHELL
+# ASTRALAUNCHER
 
-A lightweight Windows fullscreen game launcher and focus workspace built with Python, pywebview, psutil, HTML, CSS and vanilla JavaScript.
+A lightweight Windows desktop launcher with a separate always-on-top taskbar, floating Smart Dock, game library and focus workspace. Built with Python, pywebview, psutil, HTML, CSS and vanilla JavaScript.
+
+## Features
+- Fullscreen desktop-style launcher with a minimal glass/neon interface.
+- Separate bottom taskbar with Start menu, app search, pinned shortcuts and basic running-app indicators.
+- Floating top-centre Smart Dock with quick app controls and CPU/RAM/battery status.
+- Game library configured through games.json.
+- Study mode and a 25-minute focus timer.
+- Launcher minimises when an external app is opened; the taskbar and Smart Dock remain above other windows.
 
 ## Requirements
 - Windows 10/11
 - Python 3.10+
 - WebView2 Runtime
 
-## Install and run
+## Run from source
 \`\`\`powershell
 py -m pip install -r requirements.txt
 py main.py
 \`\`\`
 
 ## Configure games
-Edit games.json. Each item needs a unique id, a title, and a path to an executable or Windows .lnk shortcut. Environment variables such as %AppData% and %ProgramFiles% are supported. A folder path is not launchable; set the actual application or shortcut path.
+Edit games.json. Each item needs a unique id, title and path to an executable or Windows .lnk shortcut. Environment variables such as %AppData% and %ProgramFiles% are supported.
 
 \`\`\`json
 [
@@ -34,16 +42,8 @@ Edit games.json. Each item needs a unique id, a title, and a path to an executab
 - Ctrl + Alt + B: open Chrome or the default browser
 - Ctrl + Alt + G: launch the first configured game
 
-Shortcuts launch apps normally. They do not conceal activity from Windows, task management, or other users.
+## Safety and Windows compatibility
+ASTRALAUNCHER is a desktop launcher, not a replacement for the Windows Explorer shell. It does not disable Explorer or change the Windows logon shell. Keep Windows Explorer available. Restart and shutdown require confirmation and are scheduled 30 seconds ahead.
 
-## Safety
-The Windows button opens the regular Windows desktop and minimizes ASTRAVOID. Use Alt+Tab to return to the shell. Restart and shutdown ask for confirmation and schedule the action 30 seconds ahead so it can be cancelled with shutdown /a.
-
-This is a fullscreen launcher, not an Explorer shell replacement. It does not replace the Windows logon shell or disable Explorer. Keep Windows Explorer available.
-
-## Package
-\`\`\`powershell
-py -m pip install pyinstaller
-py -m PyInstaller --noconfirm --clean --onedir --windowed --name AstravoidShell --add-data "index.html;." --add-data "style.css;." --add-data "app.js;." --add-data "games.json;." main.py
-\`\`\`
-Keep games.json beside the packaged executable so the library can be edited.
+## Build
+The GitHub Actions workflow builds a Windows folder package. Extract the ZIP and double-click AstraLauncher.exe. Keep the complete folder together and edit games.json beside the executable to configure games.
