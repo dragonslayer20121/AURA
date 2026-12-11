@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASTRALAUNCHER Taskbar</title><link rel="stylesheet" href="taskbar.css">
+</head>
+<body>
+<div class="bar">
+  <button class="start" id="start" title="Open Start menu"><span class="logo">A</span><b>ASTRA</b></button>
+  <div class="pins" id="pins">
+    <button data-app="explorer" title="File Explorer"><span>▤</span><i></i></button>
+    <button data-app="browser" title="Browser"><span>◉</span><i></i></button>
+    <button data-app="settings" title="Settings"><span>⚙</span><i></i></button>
+    <button data-app="taskmgr" title="Task Manager"><span>▥</span><i></i></button>
+  </div>
+  <div class="tray">
+    <button data-app="network" title="Network settings">⌁</button>
+    <button data-app="sound" title="Sound settings">◖</button>
+    <span class="battery" id="battery">—</span>
+    <button class="clock" id="clock"><b>--:--</b><small>---</small></button>
+  </div>
+</div>
+<section class="start-menu hidden" id="start-menu">
+  <div class="menu-head"><div><small>ASTRALAUNCHER</small><strong>Start</strong></div><button id="home">⌂</button></div>
+  <input id="search" type="search" placeholder="Search apps and games…">
+  <div class="menu-label">PINNED</div><div class="app-list" id="app-list"></div>
+  <div class="menu-foot"><span>Windows tools</span><button data-app="display">Display</button><button data-app="explorer">Files</button></div>
+</section>
+<div id="toast" class="toast"></div>
+<script src="taskbar.js"></script>
+</body></html>
