@@ -61,19 +61,31 @@ class ShellAPI:
         self.screen_width, self.screen_height = screen_size()
 
     def exit_desktop_mode(self):
-        # Hide every ASTRA window so the existing Windows desktop is revealed.
-        # Explorer is never terminated or replaced.
+        # Start Explorer first, then close every ASTRA window. Windows Explorer
+        # remains the real Windows shell and is never terminated or modified.
+        try:
+            subprocess.Popen(["explorer.exe"], close_fds=True)
+        except OSError as exc:
+            return {"ok": False, "error": str(exc)}
+
+        # Close overlays before the main window so the pywebview event loop can
+        # exit after the final window is destroyed. A failed close falls back
+        # to hiding that window, preserving access to the Windows desktop.
         for window in (self.startmenu_window, self.smartdock_window, self.taskbar_window, self.main_window):
             try:
                 if window:
-                    window.hide()
+                    window.destroy()
             except Exception:
-                pass
-        try:
-            subprocess.Popen(["explorer.exe"], close_fds=True)
-            return {"ok": True, "message": "Returned to the normal Windows desktop. Start ASTRALAUNCHER again to re-enter ASTRA mode."}
-        except OSError as exc:
-            return {"ok": False, "error": str(exc)}
+                try:
+                    if window:
+                        window.hide()
+                except Exception:
+                    pass
+
+        return {"ok": True, "message": "Returned to the normal Windows desktop. Launch AstraLauncher.exe again to re-enter ASTRA mode."}
+
+    def switch_to_windows(self):
+        return self.exit_desktop_mode()
 
     def set_taskbar_expanded(self, expanded):
         try:
