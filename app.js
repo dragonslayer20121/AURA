@@ -231,3 +231,53 @@ document.addEventListener("keydown", (event) => {
     launchFirstGame();
   }
 });
+
+let currentFolder="";
+let activity=[];
+function addActivity(title,detail){
+ activity.unshift({title,detail,time:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})});
+ activity=activity.slice(0,20);renderActivity();
+}
+function renderActivity(){
+ const host=$("notification-list");host.replaceChildren();
+ if(!activity.length){const p=document.createElement("p");p.className="muted";p.textContent="You're all caught up.";host.appendChild(p);return;}
+ activity.forEach(n=>{const a=document.createElement("article"),s=document.createElement("strong"),p=document.createElement("p"),t=document.createElement("small");s.textContent=n.title;p.textContent=n.detail;t.textContent=n.time;a.append(s,p,t);host.appendChild(a)});
+}
+function openPanel(id){
+ ["file-panel","quick-panel","notify-panel"].forEach(x=>$(x).classList.toggle("hidden",x!==id));
+}
+async function loadFolder(path=""){
+ if(!apiReady)return;
+ const host=$("file-list");host.textContent="Loading folder…";
+ const r=await window.pywebview.api.browse_directory(path);
+ if(!r.ok){host.textContent=r.error;return;}
+ currentFolder=r.path;$("file-path").textContent=r.path;$("file-back").disabled=!r.parent;
+ host.replaceChildren();
+ r.items.forEach(item=>{
+  const b=document.createElement("button");b.type="button";b.className="file-row";
+  const glyph=document.createElement("span");glyph.textContent=item.directory?"▰":"▤";
+  const name=document.createElement("span");name.className="file-name";name.textContent=item.name;
+  const size=document.createElement("small");size.textContent=item.directory?"FOLDER":(item.size<1024?item.size+" B":(item.size/1024).toFixed(1)+" KB");
+  b.append(glyph,name,size);
+  b.addEventListener("click",async()=>{
+   if(item.directory)loadFolder(item.path);
+   else {const result=await window.pywebview.api.launch_app(item.path);addActivity("Opened file",item.name);if(!result.ok)toast(result.error)}
+  });
+  host.appendChild(b);
+ });
+ if(!r.items.length)host.textContent="This folder is empty.";
+}
+$("files-button").addEventListener("click",()=>{openPanel("file-panel");loadFolder(currentFolder||"")});
+$("quick-button").addEventListener("click",()=>openPanel("quick-panel"));
+$("notify-button").addEventListener("click",()=>openPanel("notify-panel"));
+document.querySelectorAll("[data-close-panel]").forEach(b=>b.addEventListener("click",()=>$(b.dataset.closePanel).classList.add("hidden")));
+$("file-back").addEventListener("click",async()=>{const r=await window.pywebview.api.browse_directory(currentFolder);if(r.ok&&r.parent)loadFolder(r.parent)});
+$("file-home").addEventListener("click",()=>loadFolder(""));
+document.querySelectorAll("[data-setting]").forEach(b=>b.addEventListener("click",async()=>{const r=await window.pywebview.api.open_quick_setting(b.dataset.setting);if(!r.ok)toast(r.error);else addActivity("Quick setting opened",b.textContent.trim())}));
+$("clear-notifications").addEventListener("click",()=>{activity=[];renderActivity()});
+$("recovery-button").addEventListener("click",async()=>{
+ if(!confirm("Emergency recovery will close ASTRA and return to the normal Windows desktop. Your other apps and files will not be closed. Continue?"))return;
+ const r=await window.pywebview.api.emergency_recovery();if(!r.ok)toast(r.error||"Recovery could not complete.");
+});
+$("windows-button").addEventListener("click",async()=>{if(!apiReady)return;const r=await window.pywebview.api.create_recovery_tool();if(r.ok)addActivity("Recovery shortcut created",r.path);else toast(r.error);const out=await window.pywebview.api.switch_to_windows();if(!out.ok)toast(out.error)});
+document.querySelectorAll("[data-utility]").forEach(b=>b.addEventListener("click",()=>runUtility(b.dataset.utility)));
