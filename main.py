@@ -412,7 +412,7 @@ def main():
     )
     startmenu_window = webview.create_window(
         "ASTRALAUNCHER Start", str(resource_path("startmenu.html")), js_api=api,
-        width=370, height=420, x=14, y=max(0, height - 496),
+        width=430, height=610, x=14, y=max(0, height - 686),
         frameless=True, on_top=True, easy_drag=False, transparent=True, hidden=True,
         background_color="#000000", text_select=False,
     )
