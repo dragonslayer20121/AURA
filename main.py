@@ -61,12 +61,9 @@ class ShellAPI:
         self.screen_width, self.screen_height = screen_size()
 
     def exit_desktop_mode(self):
-        # Windows Explorer remains the real Windows shell underneath ASTRA.
-        # Closing our windows reveals the existing desktop without launching
-        # an unnecessary File Explorer window.
-        # Close overlays before the main window so the pywebview event loop can
-        # exit after the final window is destroyed. A failed close falls back
-        # to hiding that window, preserving access to the Windows desktop.
+        # Explorer remains the real Windows shell underneath ASTRA. Destroying
+        # our overlay windows reveals the normal desktop without launching a
+        # second Explorer window.
         for window in (self.startmenu_window, self.smartdock_window, self.taskbar_window, self.main_window):
             try:
                 if window:
@@ -77,10 +74,14 @@ class ShellAPI:
                         window.hide()
                 except Exception:
                     pass
-
-        return {"ok": True, "message": "Returned to the normal Windows desktop. Launch AstraLauncher.exe again to re-enter ASTRA mode."}
+        return {
+            "ok": True,
+            "message": "Returned to the normal Windows desktop. Launch AstraLauncher.exe again to re-enter ASTRA mode."
+        }
 
     def switch_to_windows(self):
+        # Keep a single recovery path. Do not start another Explorer process:
+        # the user's existing Windows desktop is already running underneath.
         return self.exit_desktop_mode()
 
     def set_taskbar_expanded(self, expanded):
@@ -198,9 +199,9 @@ class ShellAPI:
             url = "https://www.google.com"
         try:
             candidates = [
-                os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
-                os.path.expandvars(r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"),
-                os.path.expandvars(r"%LocalAppData%\Google\Chrome\Application\chrome.exe"),
+                os.path.expandvars(r"%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe"),
+                os.path.expandvars(r"%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe"),
+                os.path.expandvars(r"%LocalAppData%\\Google\\Chrome\\Application\\chrome.exe"),
             ]
             chrome = next((p for p in candidates if os.path.isfile(p)), None)
             if chrome:
@@ -208,13 +209,6 @@ class ShellAPI:
             else:
                 webbrowser.open_new(url)
             return {"ok": True}
-        except OSError as exc:
-            return {"ok": False, "error": str(exc)}
-
-    def switch_to_windows(self):
-        try:
-            subprocess.Popen(["explorer.exe"], close_fds=True)
-            return {"ok": True, "message": "Windows desktop opened. Use Alt+Tab to return."}
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
