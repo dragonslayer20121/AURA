@@ -431,8 +431,13 @@ class ShellAPI:
     def emergency_recovery(self):
         """Close only ASTRA windows; leave Explorer and user applications alone."""
         try:
-            subprocess.Popen(["explorer.exe"], close_fds=True)
-        except OSError:
+            explorer_running = any(
+                (proc.info.get("name") or "").casefold() == "explorer.exe"
+                for proc in psutil.process_iter(["name"])
+            )
+            if not explorer_running:
+                subprocess.Popen(["explorer.exe"], close_fds=True)
+        except (OSError, psutil.Error):
             pass
         return self.exit_desktop_mode()
 
