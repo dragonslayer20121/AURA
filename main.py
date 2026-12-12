@@ -331,7 +331,7 @@ class ShellAPI:
             if target.lower().startswith(("ms-settings:", "shell:")):
                 os.startfile(target)
             elif os.path.isfile(target):
-                if target.lower().endswith(".lnk"):
+                if target.lower().endswith((".lnk", ".url")):
                     os.startfile(target)
                 else:
                     subprocess.Popen([target], cwd=str(Path(target).parent), close_fds=True)
