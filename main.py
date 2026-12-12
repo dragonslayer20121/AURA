@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import webbrowser
+from ctypes import wintypes
 from pathlib import Path
 
 import psutil
@@ -52,6 +53,76 @@ def screen_size():
         return 1366, 768
 
 
+def visible_app_windows():
+    """Return visible, titled top-level windows belonging to other processes."""
+    if sys.platform != "win32":
+        return []
+    user32 = ctypes.windll.user32
+    own_pid = os.getpid()
+    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.IsWindowVisible.restype = wintypes.BOOL
+    user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+    user32.GetWindowTextLengthW.restype = ctypes.c_int
+    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetWindowTextW.restype = ctypes.c_int
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.GetWindowLongW.restype = wintypes.LONG
+    user32.GetWindow.argtypes = [wintypes.HWND, ctypes.c_uint]
+    user32.GetWindow.restype = wintypes.HWND
+    user32.IsIconic.argtypes = [wintypes.HWND]
+    user32.IsIconic.restype = wintypes.BOOL
+    user32.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]
+    user32.EnumWindows.restype = wintypes.BOOL
+    foreground = user32.GetForegroundWindow()
+    windows = []
+
+    def collect(hwnd, _):
+        try:
+            if not user32.IsWindowVisible(hwnd):
+                return True
+            title_length = user32.GetWindowTextLengthW(hwnd)
+            if title_length <= 0:
+                return True
+            title_buffer = ctypes.create_unicode_buffer(title_length + 1)
+            user32.GetWindowTextW(hwnd, title_buffer, title_length + 1)
+            title = title_buffer.value.strip()
+            if not title:
+                return True
+            process_id = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(process_id))
+            if process_id.value == own_pid:
+                return True
+            ex_style = user32.GetWindowLongW(hwnd, -20)  # GWL_EXSTYLE
+            if ex_style & 0x00000080:  # WS_EX_TOOLWINDOW
+                return True
+            if user32.GetWindow(hwnd, 4):  # GW_OWNER
+                return True
+            try:
+                process_name = psutil.Process(process_id.value).name()
+            except (psutil.Error, OSError):
+                process_name = "Application"
+            handle = int(hwnd)
+            foreground_handle = int(foreground) if foreground else 0
+            windows.append({
+                "hwnd": handle,
+                "title": title[:90],
+                "process": process_name,
+                "minimized": bool(user32.IsIconic(hwnd)),
+                "active": handle == foreground_handle,
+            })
+        except (OSError, ValueError):
+            pass
+        return True
+
+    callback = callback_type(collect)
+    user32.EnumWindows(callback, 0)
+    return windows
+
+
 class ShellAPI:
     def __init__(self):
         self.main_window = None
@@ -80,8 +151,6 @@ class ShellAPI:
         }
 
     def switch_to_windows(self):
-        # Keep a single recovery path. Do not start another Explorer process:
-        # the user's existing Windows desktop is already running underneath.
         return self.exit_desktop_mode()
 
     def set_taskbar_expanded(self, expanded):
@@ -133,6 +202,71 @@ class ShellAPI:
     def games(self):
         return load_games()
 
+    def installed_apps(self):
+        """Discover user-visible Start Menu shortcuts without changing the registry."""
+        roots = [
+            Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs",
+            Path(os.environ.get("PROGRAMDATA", r"C:\\ProgramData")) / "Microsoft/Windows/Start Menu/Programs",
+        ]
+        found, seen = [], set()
+        for root in roots:
+            if not root.is_dir():
+                continue
+            for current, dirs, files in os.walk(root):
+                dirs[:] = [d for d in dirs if not d.startswith(".")]
+                for filename in files:
+                    if not filename.lower().endswith((".lnk", ".url")):
+                        continue
+                    path = Path(current) / filename
+                    try:
+                        if not path.is_file():
+                            continue
+                        key = str(path.resolve()).casefold()
+                        if key in seen:
+                            continue
+                        seen.add(key)
+                        title = path.stem.strip()
+                        if not title or title.casefold() in {"uninstall", "readme"}:
+                            continue
+                        found.append({"name": title, "path": str(path), "kind": "shortcut"})
+                    except (OSError, PermissionError):
+                        continue
+                    if len(found) >= 250:
+                        break
+                if len(found) >= 250:
+                    break
+            if len(found) >= 250:
+                break
+        found.sort(key=lambda item: item["name"].casefold())
+        return found
+
+    def desktop_items(self):
+        """Return shortcuts from the personal and public Windows desktop folders."""
+        roots = [
+            Path(os.environ.get("USERPROFILE", "")) / "Desktop",
+            Path(os.environ.get("PUBLIC", r"C:\\Users\\Public")) / "Desktop",
+        ]
+        items, seen = [], set()
+        for root in roots:
+            if not root.is_dir():
+                continue
+            try:
+                entries = sorted(root.iterdir(), key=lambda p: p.name.casefold())
+            except OSError:
+                continue
+            for path in entries:
+                if path.suffix.lower() not in (".lnk", ".url") or not path.is_file():
+                    continue
+                key = str(path).casefold()
+                if key in seen:
+                    continue
+                seen.add(key)
+                items.append({"name": path.stem, "path": str(path)})
+        return items[:40]
+
+    def launch_app(self, path):
+        return self.launch_path(path)
+
     def running_apps(self):
         names = set()
         try:
@@ -143,6 +277,42 @@ class ShellAPI:
         except (psutil.Error, OSError):
             pass
         return sorted(names)
+
+    def app_windows(self):
+        try:
+            return visible_app_windows()
+        except Exception:
+            return []
+
+    def activate_window(self, hwnd):
+        """Toggle a taskbar window between restore/activate and minimize."""
+        try:
+            handle = int(hwnd)
+            user32 = ctypes.windll.user32
+            hwnd = wintypes.HWND(handle)
+            user32.GetForegroundWindow.restype = wintypes.HWND
+            user32.IsWindow.argtypes = [wintypes.HWND]
+            user32.IsWindow.restype = wintypes.BOOL
+            user32.IsIconic.argtypes = [wintypes.HWND]
+            user32.IsIconic.restype = wintypes.BOOL
+            user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+            user32.ShowWindow.restype = wintypes.BOOL
+            user32.BringWindowToTop.argtypes = [wintypes.HWND]
+            user32.BringWindowToTop.restype = wintypes.BOOL
+            user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+            user32.SetForegroundWindow.restype = wintypes.BOOL
+            if not user32.IsWindow(hwnd):
+                return {"ok": False, "error": "That application window is no longer available."}
+            foreground = user32.GetForegroundWindow()
+            if foreground and int(foreground) == handle and not user32.IsIconic(hwnd):
+                user32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
+            else:
+                user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                user32.BringWindowToTop(hwnd)
+                user32.SetForegroundWindow(hwnd)
+            return {"ok": True}
+        except (OSError, TypeError, ValueError) as exc:
+            return {"ok": False, "error": str(exc)}
 
     def show_launcher(self):
         try:
@@ -161,7 +331,7 @@ class ShellAPI:
             if target.lower().startswith(("ms-settings:", "shell:")):
                 os.startfile(target)
             elif os.path.isfile(target):
-                if target.lower().endswith(".lnk"):
+                if Path(target).suffix.lower() != ".exe":
                     os.startfile(target)
                 else:
                     subprocess.Popen([target], cwd=str(Path(target).parent), close_fds=True)
@@ -212,6 +382,77 @@ class ShellAPI:
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
+    def browse_directory(self, path=""):
+        """Read-only directory listing for ASTRA's lightweight file browser."""
+        try:
+            raw = str(path or os.path.expanduser("~")).strip()
+            target = Path(os.path.expandvars(raw)).expanduser().resolve()
+            if not target.exists() or not target.is_dir():
+                return {"ok": False, "error": "Folder not found or access denied."}
+            entries = []
+            with os.scandir(target) as scan:
+                for entry in scan:
+                    if entry.name.startswith("$") or entry.name in (".", ".."):
+                        continue
+                    try:
+                        is_dir = entry.is_dir(follow_symlinks=False)
+                        stat = entry.stat(follow_symlinks=False)
+                        entries.append({
+                            "name": entry.name, "path": entry.path, "directory": is_dir,
+                            "size": None if is_dir else stat.st_size,
+                        })
+                    except OSError:
+                        continue
+            entries.sort(key=lambda item: (not item["directory"], item["name"].casefold()))
+            return {"ok": True, "path": str(target), "parent": str(target.parent) if target.parent != target else None, "items": entries[:250]}
+        except (OSError, ValueError, PermissionError) as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def create_recovery_tool(self):
+        """Create a separate desktop BAT that closes ASTRA and restores Explorer."""
+        try:
+            desktop = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
+            desktop.mkdir(parents=True, exist_ok=True)
+            target = desktop / "ASTRA Emergency Recovery.bat"
+            content = (
+                "@echo off\r\n"
+                "title ASTRA Emergency Recovery\r\n"
+                "echo Closing ASTRA and restoring the normal Windows desktop...\r\n"
+                "taskkill /IM AstraLauncher.exe /F >nul 2>&1\r\n"
+                "start \"\" explorer.exe\r\n"
+                "echo Windows Explorer has been started.\r\n"
+                "timeout /t 3 >nul\r\n"
+            )
+            target.write_text(content, encoding="utf-8")
+            return {"ok": True, "path": str(target)}
+        except OSError as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def emergency_recovery(self):
+        """Close only ASTRA windows; leave Explorer and user applications alone."""
+        try:
+            explorer_running = any(
+                (proc.info.get("name") or "").casefold() == "explorer.exe"
+                for proc in psutil.process_iter(["name"])
+            )
+            if not explorer_running:
+                subprocess.Popen(["explorer.exe"], close_fds=True)
+        except (OSError, psutil.Error):
+            pass
+        return self.exit_desktop_mode()
+
+    def open_quick_setting(self, setting):
+        allowed = {"network": "ms-settings:network", "sound": "ms-settings:sound",
+                   "display": "ms-settings:display", "bluetooth": "ms-settings:bluetooth",
+                   "notifications": "ms-settings:notifications", "personalization": "ms-settings:personalization"}
+        if setting not in allowed:
+            return {"ok": False, "error": "Unknown quick setting."}
+        try:
+            os.startfile(allowed[setting])
+            return {"ok": True}
+        except OSError as exc:
+            return {"ok": False, "error": str(exc)}
+
     def power_action(self, action):
         if action not in ("restart", "shutdown"):
             return {"ok": False, "error": "Unsupported power action."}
@@ -242,7 +483,7 @@ def main():
     )
     startmenu_window = webview.create_window(
         "ASTRALAUNCHER Start", str(resource_path("startmenu.html")), js_api=api,
-        width=370, height=420, x=14, y=max(0, height - 496),
+        width=430, height=610, x=14, y=max(0, height - 686),
         frameless=True, on_top=True, easy_drag=False, transparent=True, hidden=True,
         background_color="#000000", text_select=False,
     )

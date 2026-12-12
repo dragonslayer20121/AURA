@@ -3,7 +3,7 @@ name: Build ASTRALAUNCHER Installer
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'feature/astralauncher-shell-v2']
     paths:
       - "main.py"
       - "*.html"
