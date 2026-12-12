@@ -280,5 +280,4 @@ $("recovery-button").addEventListener("click",async()=>{
  if(!confirm("Emergency recovery will close ASTRA and return to the normal Windows desktop. Your other apps and files will not be closed. Continue?"))return;
  const r=await window.pywebview.api.emergency_recovery();if(!r.ok)toast(r.error||"Recovery could not complete.");
 });
-$("windows-button").addEventListener("click",async()=>{if(!apiReady)return;const r=await window.pywebview.api.create_recovery_tool();if(r.ok)addActivity("Recovery shortcut created",r.path);else toast(r.error);const out=await window.pywebview.api.switch_to_windows();if(!out.ok)toast(out.error)});
-document.querySelectorAll("[data-utility]").forEach(b=>b.addEventListener("click",()=>runUtility(b.dataset.utility)));
+
