@@ -1,7 +1,7 @@
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
-ROOT = Path(SPECPATH).resolve().parent.parent
+ROOT = Path.cwd().resolve()  # GitHub Actions runs PyInstaller from the repository root
 datas = []
 binaries = []
 hiddenimports = []
