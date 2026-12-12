@@ -36,6 +36,24 @@ async function updateStats() {
     statsBusy = false;
   }
 }
+async function renderDesktopItems() {
+  if (!apiReady) return;
+  const host=$("desktop-grid");
+  try {
+    const items=await window.pywebview.api.desktop_items();
+    host.replaceChildren();
+    $("desktop-count").textContent=items.length+" SHORTCUT"+(items.length===1?"":"S");
+    if(!items.length){const p=document.createElement("span");p.className="desktop-empty";p.textContent="No desktop shortcuts yet. Add shortcuts to your Windows Desktop to see them here.";host.appendChild(p);return;}
+    items.forEach(item=>{
+      const b=document.createElement("button");b.type="button";b.className="desktop-icon";b.title=item.path;
+      const glyph=document.createElement("span");glyph.className="glyph";glyph.textContent=item.name.toLowerCase().includes("chrome")?"◉":item.name.toLowerCase().includes("folder")?"▰":"✦";
+      const name=document.createElement("span");name.className="name";name.textContent=item.name;
+      b.append(glyph,name);
+      b.addEventListener("click",async()=>{try{const r=await window.pywebview.api.launch_app(item.path);toast(r.ok?"Opening "+item.name+"…":r.error)}catch(e){toast("Could not open "+item.name)}});
+      host.appendChild(b);
+    });
+  } catch(error) { host.textContent="Desktop shortcuts are unavailable."; }
+}
 function renderGames(items) {
   games = Array.isArray(items) ? items : [];
   $("game-count").textContent = games.length + " ITEMS";
@@ -149,6 +167,7 @@ window.addEventListener("pywebviewready", async () => {
   apiReady = true;
   try {
     renderGames(await window.pywebview.api.games());
+    renderDesktopItems();
     updateStats();
     setInterval(updateStats, 5000);
   } catch (error) { toast("Could not connect to the desktop backend."); }
