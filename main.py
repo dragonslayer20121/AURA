@@ -382,6 +382,72 @@ class ShellAPI:
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
 
+    def browse_directory(self, path=""):
+        """Read-only directory listing for ASTRA's lightweight file browser."""
+        try:
+            raw = str(path or os.path.expanduser("~")).strip()
+            target = Path(os.path.expandvars(raw)).expanduser().resolve()
+            if not target.exists() or not target.is_dir():
+                return {"ok": False, "error": "Folder not found or access denied."}
+            entries = []
+            with os.scandir(target) as scan:
+                for entry in scan:
+                    if entry.name.startswith("$") or entry.name in (".", ".."):
+                        continue
+                    try:
+                        is_dir = entry.is_dir(follow_symlinks=False)
+                        stat = entry.stat(follow_symlinks=False)
+                        entries.append({
+                            "name": entry.name, "path": entry.path, "directory": is_dir,
+                            "size": None if is_dir else stat.st_size,
+                        })
+                    except OSError:
+                        continue
+            entries.sort(key=lambda item: (not item["directory"], item["name"].casefold()))
+            return {"ok": True, "path": str(target), "parent": str(target.parent) if target.parent != target else None, "items": entries[:250]}
+        except (OSError, ValueError, PermissionError) as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def create_recovery_tool(self):
+        """Create a separate desktop BAT that closes ASTRA and restores Explorer."""
+        try:
+            desktop = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
+            desktop.mkdir(parents=True, exist_ok=True)
+            target = desktop / "ASTRA Emergency Recovery.bat"
+            content = (
+                "@echo off\r\n"
+                "title ASTRA Emergency Recovery\r\n"
+                "echo Closing ASTRA and restoring the normal Windows desktop...\r\n"
+                "taskkill /IM AstraLauncher.exe /F >nul 2>&1\r\n"
+                "start \"\" explorer.exe\r\n"
+                "echo Windows Explorer has been started.\r\n"
+                "timeout /t 3 >nul\r\n"
+            )
+            target.write_text(content, encoding="utf-8")
+            return {"ok": True, "path": str(target)}
+        except OSError as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def emergency_recovery(self):
+        """Close only ASTRA windows; leave Explorer and user applications alone."""
+        try:
+            subprocess.Popen(["explorer.exe"], close_fds=True)
+        except OSError:
+            pass
+        return self.exit_desktop_mode()
+
+    def open_quick_setting(self, setting):
+        allowed = {"network": "ms-settings:network", "sound": "ms-settings:sound",
+                   "display": "ms-settings:display", "bluetooth": "ms-settings:bluetooth",
+                   "notifications": "ms-settings:notifications", "personalization": "ms-settings:personalization"}
+        if setting not in allowed:
+            return {"ok": False, "error": "Unknown quick setting."}
+        try:
+            os.startfile(allowed[setting])
+            return {"ok": True}
+        except OSError as exc:
+            return {"ok": False, "error": str(exc)}
+
     def power_action(self, action):
         if action not in ("restart", "shutdown"):
             return {"ok": False, "error": "Unsupported power action."}
