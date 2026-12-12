@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import webbrowser
+from ctypes import wintypes
 from pathlib import Path
 
 import psutil
@@ -52,6 +53,58 @@ def screen_size():
         return 1366, 768
 
 
+def visible_app_windows():
+    """Return visible, titled top-level windows belonging to other processes."""
+    if sys.platform != "win32":
+        return []
+    user32 = ctypes.windll.user32
+    own_pid = os.getpid()
+    foreground = user32.GetForegroundWindow()
+    windows = []
+    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def collect(hwnd, _):
+        try:
+            if not user32.IsWindowVisible(hwnd):
+                return True
+            title_length = user32.GetWindowTextLengthW(hwnd)
+            if title_length <= 0:
+                return True
+            title_buffer = ctypes.create_unicode_buffer(title_length + 1)
+            user32.GetWindowTextW(hwnd, title_buffer, title_length + 1)
+            title = title_buffer.value.strip()
+            if not title:
+                return True
+            process_id = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(process_id))
+            if process_id.value == own_pid:
+                return True
+            ex_style = user32.GetWindowLongW(hwnd, -20)  # GWL_EXSTYLE
+            if ex_style & 0x00000080:  # WS_EX_TOOLWINDOW
+                return True
+            if user32.GetWindow(hwnd, 4):  # GW_OWNER
+                return True
+            try:
+                process_name = psutil.Process(process_id.value).name()
+            except (psutil.Error, OSError):
+                process_name = "Application"
+            handle = int(hwnd)
+            windows.append({
+                "hwnd": handle,
+                "title": title[:90],
+                "process": process_name,
+                "minimized": bool(user32.IsIconic(hwnd)),
+                "active": handle == int(foreground),
+            })
+        except (OSError, ValueError):
+            pass
+        return True
+
+    callback = callback_type(collect)
+    user32.EnumWindows(callback, 0)
+    return windows
+
+
 class ShellAPI:
     def __init__(self):
         self.main_window = None
@@ -80,8 +133,6 @@ class ShellAPI:
         }
 
     def switch_to_windows(self):
-        # Keep a single recovery path. Do not start another Explorer process:
-        # the user's existing Windows desktop is already running underneath.
         return self.exit_desktop_mode()
 
     def set_taskbar_expanded(self, expanded):
@@ -143,6 +194,29 @@ class ShellAPI:
         except (psutil.Error, OSError):
             pass
         return sorted(names)
+
+    def app_windows(self):
+        try:
+            return visible_app_windows()
+        except Exception:
+            return []
+
+    def activate_window(self, hwnd):
+        """Toggle a taskbar window between restore/activate and minimize."""
+        try:
+            handle = int(hwnd)
+            user32 = ctypes.windll.user32
+            if not user32.IsWindow(wintypes.HWND(handle)):
+                return {"ok": False, "error": "That application window is no longer available."}
+            if user32.GetForegroundWindow() == handle and not user32.IsIconic(wintypes.HWND(handle)):
+                user32.ShowWindow(wintypes.HWND(handle), 6)  # SW_MINIMIZE
+            else:
+                user32.ShowWindow(wintypes.HWND(handle), 9)  # SW_RESTORE
+                user32.BringWindowToTop(wintypes.HWND(handle))
+                user32.SetForegroundWindow(wintypes.HWND(handle))
+            return {"ok": True}
+        except (OSError, TypeError, ValueError) as exc:
+            return {"ok": False, "error": str(exc)}
 
     def show_launcher(self):
         try:
