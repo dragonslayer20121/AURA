@@ -190,10 +190,11 @@ document.querySelectorAll("[data-shortcut]").forEach(btn => btn.addEventListener
 $("windows-button").addEventListener("click", async () => {
   if (!apiReady) return toast("ASTRALAUNCHER is still starting up.");
   try {
+    const recovery = await window.pywebview.api.create_recovery_tool();
+    if (!recovery.ok) return toast(recovery.error || "Could not create recovery shortcut.");
     const result = await window.pywebview.api.switch_to_windows();
-    if (result.message) toast(result.message);
-    else if (!result.ok) toast(result.error);
-  } catch (error) { toast("Could not switch to Windows desktop."); }
+    if (!result.ok) toast(result.error || "Could not switch to Windows desktop.");
+  } catch (error) { toast("Could not prepare Windows recovery."); }
 });
 $("restart-button").addEventListener("click", () => confirmPower("restart"));
 $("shutdown-button").addEventListener("click", () => confirmPower("shutdown"));
