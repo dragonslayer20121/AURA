@@ -59,9 +59,26 @@ def visible_app_windows():
         return []
     user32 = ctypes.windll.user32
     own_pid = os.getpid()
+    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.IsWindowVisible.restype = wintypes.BOOL
+    user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+    user32.GetWindowTextLengthW.restype = ctypes.c_int
+    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetWindowTextW.restype = ctypes.c_int
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.GetWindowLongW.restype = wintypes.LONG
+    user32.GetWindow.argtypes = [wintypes.HWND, ctypes.c_uint]
+    user32.GetWindow.restype = wintypes.HWND
+    user32.IsIconic.argtypes = [wintypes.HWND]
+    user32.IsIconic.restype = wintypes.BOOL
+    user32.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]
+    user32.EnumWindows.restype = wintypes.BOOL
     foreground = user32.GetForegroundWindow()
     windows = []
-    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
     def collect(hwnd, _):
         try:
@@ -89,12 +106,13 @@ def visible_app_windows():
             except (psutil.Error, OSError):
                 process_name = "Application"
             handle = int(hwnd)
+            foreground_handle = int(foreground) if foreground else 0
             windows.append({
                 "hwnd": handle,
                 "title": title[:90],
                 "process": process_name,
                 "minimized": bool(user32.IsIconic(hwnd)),
-                "active": handle == int(foreground),
+                "active": handle == foreground_handle,
             })
         except (OSError, ValueError):
             pass
@@ -206,14 +224,27 @@ class ShellAPI:
         try:
             handle = int(hwnd)
             user32 = ctypes.windll.user32
-            if not user32.IsWindow(wintypes.HWND(handle)):
+            hwnd = wintypes.HWND(handle)
+            user32.GetForegroundWindow.restype = wintypes.HWND
+            user32.IsWindow.argtypes = [wintypes.HWND]
+            user32.IsWindow.restype = wintypes.BOOL
+            user32.IsIconic.argtypes = [wintypes.HWND]
+            user32.IsIconic.restype = wintypes.BOOL
+            user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+            user32.ShowWindow.restype = wintypes.BOOL
+            user32.BringWindowToTop.argtypes = [wintypes.HWND]
+            user32.BringWindowToTop.restype = wintypes.BOOL
+            user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+            user32.SetForegroundWindow.restype = wintypes.BOOL
+            if not user32.IsWindow(hwnd):
                 return {"ok": False, "error": "That application window is no longer available."}
-            if user32.GetForegroundWindow() == handle and not user32.IsIconic(wintypes.HWND(handle)):
-                user32.ShowWindow(wintypes.HWND(handle), 6)  # SW_MINIMIZE
+            foreground = user32.GetForegroundWindow()
+            if foreground and int(foreground) == handle and not user32.IsIconic(hwnd):
+                user32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
             else:
-                user32.ShowWindow(wintypes.HWND(handle), 9)  # SW_RESTORE
-                user32.BringWindowToTop(wintypes.HWND(handle))
-                user32.SetForegroundWindow(wintypes.HWND(handle))
+                user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                user32.BringWindowToTop(hwnd)
+                user32.SetForegroundWindow(hwnd)
             return {"ok": True}
         except (OSError, TypeError, ValueError) as exc:
             return {"ok": False, "error": str(exc)}
