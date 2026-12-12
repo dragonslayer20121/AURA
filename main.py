@@ -202,6 +202,71 @@ class ShellAPI:
     def games(self):
         return load_games()
 
+    def installed_apps(self):
+        """Discover user-visible Start Menu shortcuts without changing the registry."""
+        roots = [
+            Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs",
+            Path(os.environ.get("PROGRAMDATA", r"C:\\ProgramData")) / "Microsoft/Windows/Start Menu/Programs",
+        ]
+        found, seen = [], set()
+        for root in roots:
+            if not root.is_dir():
+                continue
+            for current, dirs, files in os.walk(root):
+                dirs[:] = [d for d in dirs if not d.startswith(".")]
+                for filename in files:
+                    if not filename.lower().endswith((".lnk", ".url")):
+                        continue
+                    path = Path(current) / filename
+                    try:
+                        if not path.is_file():
+                            continue
+                        key = str(path.resolve()).casefold()
+                        if key in seen:
+                            continue
+                        seen.add(key)
+                        title = path.stem.strip()
+                        if not title or title.casefold() in {"uninstall", "readme"}:
+                            continue
+                        found.append({"name": title, "path": str(path), "kind": "shortcut"})
+                    except (OSError, PermissionError):
+                        continue
+                    if len(found) >= 250:
+                        break
+                if len(found) >= 250:
+                    break
+            if len(found) >= 250:
+                break
+        found.sort(key=lambda item: item["name"].casefold())
+        return found
+
+    def desktop_items(self):
+        """Return shortcuts from the personal and public Windows desktop folders."""
+        roots = [
+            Path(os.environ.get("USERPROFILE", "")) / "Desktop",
+            Path(os.environ.get("PUBLIC", r"C:\\Users\\Public")) / "Desktop",
+        ]
+        items, seen = [], set()
+        for root in roots:
+            if not root.is_dir():
+                continue
+            try:
+                entries = sorted(root.iterdir(), key=lambda p: p.name.casefold())
+            except OSError:
+                continue
+            for path in entries:
+                if path.suffix.lower() not in (".lnk", ".url") or not path.is_file():
+                    continue
+                key = str(path).casefold()
+                if key in seen:
+                    continue
+                seen.add(key)
+                items.append({"name": path.stem, "path": str(path)})
+        return items[:40]
+
+    def launch_app(self, path):
+        return self.launch_path(path)
+
     def running_apps(self):
         names = set()
         try:
