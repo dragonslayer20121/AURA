@@ -66,3 +66,6 @@ async function refresh(){
 window.addEventListener("pywebviewready",()=>{refresh();setInterval(refresh,1800);});
 tick();
 setInterval(tick,1000);
+
+["tray-control","tray-notify"].forEach(id=>{const b=document.getElementById(id);if(b)b.addEventListener("click",()=>{notify("Open the ASTRA desktop to use this panel.");window.pywebview.api.show_launcher()})});
+document.getElementById("tray-recovery").addEventListener("click",async()=>{if(confirm("Close ASTRA and return to Windows?"))await window.pywebview.api.emergency_recovery()});
